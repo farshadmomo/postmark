@@ -1,0 +1,566 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Postmark — Send mail from Gmail</title>
+    <style>
+      :root {
+        --ink: #14110d;
+        --paper: #faf6ee;
+        --paper-2: #f2ebdd;
+        --stamp: #b8472f;
+        --stamp-dark: #8f3522;
+        --postal: #1f4e6b;
+        --line: #ddd1ba;
+        --muted: #7a6f5c;
+        --ok: #3c6e47;
+        --err: #a8362a;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        font-family: "Courier New", Courier, monospace;
+        background:
+          repeating-linear-gradient(
+            45deg,
+            transparent,
+            transparent 12px,
+            rgba(184, 71, 47, 0.03) 12px,
+            rgba(184, 71, 47, 0.03) 24px
+          ),
+          var(--paper);
+        color: var(--ink);
+        min-height: 100vh;
+        padding: 24px 16px;
+        line-height: 1.5;
+      }
+      .wrap {
+        max-width: 640px;
+        margin: 0 auto;
+      }
+      header {
+        text-align: center;
+        margin-bottom: 28px;
+      }
+      .mark {
+        display: inline-block;
+        border: 2.5px solid var(--stamp);
+        color: var(--stamp);
+        border-radius: 50%;
+        width: 92px;
+        height: 92px;
+        line-height: 1.1;
+        padding-top: 22px;
+        transform: rotate(-8deg);
+        font-weight: bold;
+        letter-spacing: 1px;
+        margin-bottom: 14px;
+      }
+      .mark small {
+        display: block;
+        font-size: 10px;
+        letter-spacing: 2px;
+      }
+      h1 {
+        font-family: Georgia, "Times New Roman", serif;
+        font-size: 30px;
+        letter-spacing: 1px;
+        font-weight: 700;
+      }
+      .sub {
+        color: var(--muted);
+        font-size: 13px;
+        margin-top: 4px;
+        letter-spacing: 1px;
+      }
+      .tabs {
+        display: flex;
+        gap: 0;
+        margin: 22px 0 0;
+        border-bottom: 2px solid var(--ink);
+      }
+      .tab {
+        flex: 1;
+        padding: 10px;
+        text-align: center;
+        cursor: pointer;
+        background: var(--paper-2);
+        border: 2px solid var(--ink);
+        border-bottom: none;
+        font-size: 13px;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+        margin-right: -2px;
+      }
+      .tab.active {
+        background: var(--ink);
+        color: var(--paper);
+      }
+      .panel {
+        display: none;
+        border: 2px solid var(--ink);
+        border-top: none;
+        background: var(--paper);
+        padding: 22px;
+      }
+      .panel.active {
+        display: block;
+      }
+      label {
+        display: block;
+        font-size: 12px;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+        color: var(--muted);
+        margin: 14px 0 5px;
+      }
+      label:first-child {
+        margin-top: 0;
+      }
+      input,
+      textarea {
+        width: 100%;
+        padding: 11px 12px;
+        border: 1.5px solid var(--line);
+        background: #fff;
+        font-family: inherit;
+        font-size: 14px;
+        color: var(--ink);
+        border-radius: 2px;
+      }
+      input:focus,
+      textarea:focus {
+        outline: 2px solid var(--postal);
+        border-color: var(--postal);
+      }
+      textarea {
+        min-height: 150px;
+        resize: vertical;
+      }
+      .btn {
+        width: 100%;
+        margin-top: 18px;
+        padding: 13px;
+        border: none;
+        cursor: pointer;
+        background: var(--stamp);
+        color: #fff;
+        font-family: inherit;
+        font-weight: bold;
+        font-size: 15px;
+        letter-spacing: 2px;
+        text-transform: uppercase;
+        border-radius: 2px;
+        transition: background 0.15s;
+      }
+      .btn:hover {
+        background: var(--stamp-dark);
+      }
+      .btn:disabled {
+        background: var(--muted);
+        cursor: not-allowed;
+      }
+      .btn.ghost {
+        background: var(--postal);
+      }
+      .btn.ghost:hover {
+        background: #163a50;
+      }
+      .who {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        background: var(--paper-2);
+        border: 1.5px dashed var(--line);
+        padding: 10px 12px;
+        border-radius: 2px;
+        font-size: 13px;
+        margin-bottom: 4px;
+      }
+      .who .out {
+        color: var(--stamp);
+        cursor: pointer;
+        text-decoration: underline;
+        font-size: 12px;
+      }
+      .status {
+        margin-top: 14px;
+        padding: 11px 12px;
+        font-size: 13px;
+        border-radius: 2px;
+        display: none;
+      }
+      .status.show {
+        display: block;
+      }
+      .status.ok {
+        background: #e6f0e6;
+        color: var(--ok);
+        border: 1px solid var(--ok);
+      }
+      .status.err {
+        background: #f5e3e1;
+        color: var(--err);
+        border: 1px solid var(--err);
+      }
+      .status.info {
+        background: #e4eef4;
+        color: var(--postal);
+        border: 1px solid var(--postal);
+      }
+      .field-id {
+        margin-bottom: 6px;
+      }
+      ol {
+        margin: 10px 0 0 20px;
+        font-size: 13.5px;
+      }
+      ol li {
+        margin-bottom: 10px;
+      }
+      code {
+        background: var(--paper-2);
+        padding: 2px 6px;
+        border-radius: 2px;
+        font-size: 12.5px;
+        word-break: break-all;
+      }
+      .note {
+        font-size: 12px;
+        color: var(--muted);
+        margin-top: 14px;
+        padding-top: 12px;
+        border-top: 1px dashed var(--line);
+      }
+      a {
+        color: var(--postal);
+      }
+      .copy {
+        cursor: pointer;
+        color: var(--postal);
+        text-decoration: underline;
+        font-size: 12px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header>
+        <div class="mark">POST<small>PAID</small></div>
+        <h1>Postmark</h1>
+        <div class="sub">SEND REAL MAIL FROM YOUR GMAIL</div>
+      </header>
+
+      <div class="tabs">
+        <div class="tab active" data-tab="send">Compose</div>
+        <div class="tab" data-tab="setup">Setup</div>
+      </div>
+
+      <!-- COMPOSE -->
+      <div class="panel active" id="panel-send">
+        <div id="signinBlock">
+          <p style="font-size: 13.5px; color: var(--muted)">
+            Connect your Google account to start sending. Your friend connects
+            his own account here too.
+          </p>
+          <button class="btn ghost" id="signinBtn">Connect Gmail</button>
+          <div class="note">
+            First time? Open the <strong>Setup</strong> tab to paste in the
+            project's Client ID.
+          </div>
+        </div>
+
+        <div id="composeBlock" style="display: none">
+          <div class="who">
+            <span>Sending as <strong id="userEmail">—</strong></span>
+            <span class="out" id="signoutBtn">disconnect</span>
+          </div>
+          <label for="to">To</label>
+          <input id="to" type="email" placeholder="recipient@example.com" />
+          <label for="subject">Subject</label>
+          <input id="subject" type="text" placeholder="Subject line" />
+          <label for="body">Message</label>
+          <textarea id="body" placeholder="Write your message…"></textarea>
+          <button class="btn" id="sendBtn">Send it</button>
+        </div>
+        <div class="status" id="status"></div>
+      </div>
+
+      <!-- SETUP -->
+      <div class="panel" id="panel-setup">
+        <label for="clientId" class="field-id">Google OAuth Client ID</label>
+        <input
+          id="clientId"
+          type="text"
+          placeholder="xxxxx.apps.googleusercontent.com"
+        />
+        <button class="btn ghost" id="saveIdBtn">Save Client ID</button>
+        <div class="status" id="setupStatus"></div>
+
+        <div class="note">
+          <strong>One-time setup (project owner):</strong>
+          <ol>
+            <li>
+              Go to
+              <a href="https://console.cloud.google.com/" target="_blank"
+                >Google Cloud Console</a
+              >
+              and create a free project.
+            </li>
+            <li>
+              Under <em>APIs &amp; Services → Library</em>, enable the
+              <strong>Gmail API</strong>.
+            </li>
+            <li>
+              Under <em>OAuth consent screen</em>, choose
+              <strong>External</strong>, fill basics, and add the scope
+              <code>https://www.googleapis.com/auth/gmail.send</code>.
+            </li>
+            <li>
+              Add your friend's Gmail under <strong>Test users</strong> (and
+              your own).
+            </li>
+            <li>
+              Under <em>Credentials → Create Credentials → OAuth client ID</em>,
+              pick <strong>Web application</strong>.
+            </li>
+            <li>
+              Add this page's URL under
+              <strong>Authorized JavaScript origins</strong>. Current origin:
+              <code id="origin">—</code>
+              <span class="copy" id="copyOrigin">copy</span>
+            </li>
+            <li>
+              Copy the generated <strong>Client ID</strong> and paste it above.
+            </li>
+          </ol>
+          <p style="margin-top: 12px">
+            Share this page + the Client ID with your friend. He clicks
+            <strong>Connect Gmail</strong>, logs in with his own account, and
+            sends from his own address.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const TOKEN_SCOPE = "https://www.googleapis.com/auth/gmail.send";
+      let CLIENT_ID = "";
+      let accessToken = null;
+      let tokenClient = null;
+      let userEmail = "";
+
+      // in-memory only (artifacts can't use localStorage)
+      const store = { clientId: "", token: null, email: "" };
+
+      const $ = (id) => document.getElementById(id);
+
+      // tabs
+      document.querySelectorAll(".tab").forEach((t) => {
+        t.addEventListener("click", () => {
+          document
+            .querySelectorAll(".tab")
+            .forEach((x) => x.classList.remove("active"));
+          document
+            .querySelectorAll(".panel")
+            .forEach((x) => x.classList.remove("active"));
+          t.classList.add("active");
+          $("panel-" + t.dataset.tab).classList.add("active");
+        });
+      });
+
+      $("origin").textContent = window.location.origin || "(open in browser)";
+      $("copyOrigin").addEventListener("click", () => {
+        navigator.clipboard.writeText(window.location.origin);
+        $("copyOrigin").textContent = "copied!";
+        setTimeout(() => ($("copyOrigin").textContent = "copy"), 1500);
+      });
+
+      function showStatus(el, msg, kind) {
+        el.textContent = msg;
+        el.className = "status show " + kind;
+      }
+
+      $("saveIdBtn").addEventListener("click", () => {
+        const v = $("clientId").value.trim();
+        if (!v.endsWith(".apps.googleusercontent.com")) {
+          showStatus(
+            $("setupStatus"),
+            "That doesn't look like a Client ID. It should end in .apps.googleusercontent.com",
+            "err",
+          );
+          return;
+        }
+        CLIENT_ID = v;
+        store.clientId = v;
+        initTokenClient();
+        showStatus(
+          $("setupStatus"),
+          "Saved. Go to Compose and connect Gmail.",
+          "ok",
+        );
+      });
+
+      // load Google Identity Services
+      const gsi = document.createElement("script");
+      gsi.src = "https://accounts.google.com/gsi/client";
+      gsi.async = true;
+      gsi.onload = () => {
+        if (CLIENT_ID) initTokenClient();
+      };
+      document.head.appendChild(gsi);
+
+      function initTokenClient() {
+        if (!window.google || !CLIENT_ID) return;
+        tokenClient = google.accounts.oauth2.initTokenClient({
+          client_id: CLIENT_ID,
+          scope: TOKEN_SCOPE,
+          callback: (resp) => {
+            if (resp.error) {
+              showStatus($("status"), "Auth failed: " + resp.error, "err");
+              return;
+            }
+            accessToken = resp.access_token;
+            fetchProfile();
+          },
+        });
+      }
+
+      $("signinBtn").addEventListener("click", () => {
+        if (!CLIENT_ID) {
+          showStatus(
+            $("status"),
+            "No Client ID yet — add it in the Setup tab first.",
+            "err",
+          );
+          return;
+        }
+        if (!tokenClient) initTokenClient();
+        if (!tokenClient) {
+          showStatus(
+            $("status"),
+            "Google library still loading, try again in a second.",
+            "info",
+          );
+          return;
+        }
+        tokenClient.requestAccessToken();
+      });
+
+      async function fetchProfile() {
+        try {
+          const r = await fetch(
+            "https://gmail.googleapis.com/gmail/v1/users/me/profile",
+            {
+              headers: { Authorization: "Bearer " + accessToken },
+            },
+          );
+          const d = await r.json();
+          userEmail = d.emailAddress || "connected";
+          $("userEmail").textContent = userEmail;
+          $("signinBlock").style.display = "none";
+          $("composeBlock").style.display = "block";
+          showStatus($("status"), "Connected. Ready to send.", "ok");
+        } catch (e) {
+          showStatus(
+            $("status"),
+            "Connected, but couldn't read profile.",
+            "info",
+          );
+          $("signinBlock").style.display = "none";
+          $("composeBlock").style.display = "block";
+        }
+      }
+
+      $("signoutBtn").addEventListener("click", () => {
+        if (accessToken && window.google)
+          google.accounts.oauth2.revoke(accessToken, () => {});
+        accessToken = null;
+        userEmail = "";
+        $("composeBlock").style.display = "none";
+        $("signinBlock").style.display = "block";
+        $("status").className = "status";
+      });
+
+      // RFC 2822 + base64url
+      function buildRaw(to, subject, body, from) {
+        const headers = [
+          "From: " + from,
+          "To: " + to,
+          "Subject: " + encodeSubject(subject),
+          "MIME-Version: 1.0",
+          'Content-Type: text/plain; charset="UTF-8"',
+          "Content-Transfer-Encoding: 7bit",
+          "",
+          body,
+        ].join("\r\n");
+        return btoa(unescape(encodeURIComponent(headers)))
+          .replace(/\+/g, "-")
+          .replace(/\//g, "_")
+          .replace(/=+$/, "");
+      }
+      function encodeSubject(s) {
+        // encode non-ascii subjects (handles Persian, etc.)
+        if (/^[\x00-\x7F]*$/.test(s)) return s;
+        return "=?UTF-8?B?" + btoa(unescape(encodeURIComponent(s))) + "?=";
+      }
+
+      $("sendBtn").addEventListener("click", async () => {
+        const to = $("to").value.trim();
+        const subject = $("subject").value.trim();
+        const body = $("body").value;
+        if (!to) {
+          showStatus(
+            $("status"),
+            "Who is this going to? Add a recipient.",
+            "err",
+          );
+          return;
+        }
+        if (!accessToken) {
+          showStatus($("status"), "Connect Gmail first.", "err");
+          return;
+        }
+
+        $("sendBtn").disabled = true;
+        showStatus($("status"), "Sending…", "info");
+        const raw = buildRaw(to, subject, body, userEmail);
+        try {
+          const r = await fetch(
+            "https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
+            {
+              method: "POST",
+              headers: {
+                Authorization: "Bearer " + accessToken,
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({ raw }),
+            },
+          );
+          if (r.ok) {
+            showStatus($("status"), "Sent to " + to + " ✓", "ok");
+            $("to").value = "";
+            $("subject").value = "";
+            $("body").value = "";
+          } else {
+            const err = await r.json();
+            showStatus(
+              $("status"),
+              "Gmail rejected it: " + (err.error?.message || r.status),
+              "err",
+            );
+          }
+        } catch (e) {
+          showStatus($("status"), "Network error: " + e.message, "err");
+        } finally {
+          $("sendBtn").disabled = false;
+        }
+      });
+    </script>
+  </body>
+</html>
